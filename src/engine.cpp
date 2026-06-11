@@ -274,7 +274,7 @@ void Engine::handleEvent(SDL_Event& event)
     if (event.type == SDL_QUIT)
         running = false;
 #ifdef DEBUG
-    if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)
+    if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE && (SDL_GetModState() & KMOD_CTRL))
         running = false;
     if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_l && !SDL_IsTextInputActive())
     {
