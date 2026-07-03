@@ -45,7 +45,7 @@ private:
     Mode mode;
     int fsaa;
 
-    void handleEvent(const SDL_Event& event);
+    bool handleEvent(const SDL_Event& event);
     void create();
     void setupView();
     glm::ivec2 calculateWindowSize() const;

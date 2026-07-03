@@ -354,13 +354,15 @@ void Engine::handleEvent(SDL_Event& event)
         window_id = event.text.windowID;
         break;
     }
+    bool consumed = false;
     if (window_id != 0)
     {
         foreach(Window, window, Window::all_windows)
             if (window->window && SDL_GetWindowID(static_cast<SDL_Window*>(window->window)) == window_id)
-                window->handleEvent(event);
+                consumed = window->handleEvent(event) || consumed;
     }
-    sp::io::Keybinding::handleEvent(event);
+    if (!consumed)
+        sp::io::Keybinding::handleEvent(event);
 }
 
 void Engine::setGameSpeed(float speed)

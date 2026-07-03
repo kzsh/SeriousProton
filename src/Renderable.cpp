@@ -69,13 +69,15 @@ void RenderLayer::onPointerUp(glm::vec2 position, sp::io::Pointer::ID id)
         link->onPointerUp(position, id);
 }
 
-void RenderLayer::onMouseWheelScroll(glm::vec2 position, float value)
+bool RenderLayer::onMouseWheelScroll(glm::vec2 position, float value)
 {
     if (active)
         foreach (Renderable, r, renderableList)
-            r->onMouseWheelScroll(position, value);
+            if (r->onMouseWheelScroll(position, value))
+                return true;
     if (link)
-        link->onMouseWheelScroll(position, value);
+        return link->onMouseWheelScroll(position, value);
+    return false;
 }
 
 void RenderLayer::onTextInput(const string& text)
