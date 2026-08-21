@@ -18,6 +18,9 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <cmath>
 #include <SDL.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include <stdlib.h>
 
 sp::io::Keybinding fullscreen_key{"FULLSCREEN"};
@@ -220,6 +223,12 @@ void Window::create()
     auto size = calculateWindowSize();
 
 #if defined(ANDROID)
+    auto context_profile_mask = SDL_GL_CONTEXT_PROFILE_ES;
+    auto context_profile_minor_version = getFromEnvironment("SP_GL_MINOR", "0").toInt();
+#elif defined(__APPLE__) && TARGET_OS_IPHONE
+    // iOS (and the iOS Simulator) only provide OpenGL ES, so request a GLES
+    // context and GLSL ES shaders - a desktop compatibility context yields a
+    // GLSL compiler that rejects "#version 120".
     auto context_profile_mask = SDL_GL_CONTEXT_PROFILE_ES;
     auto context_profile_minor_version = getFromEnvironment("SP_GL_MINOR", "0").toInt();
 #elif defined(__APPLE__)

@@ -1,5 +1,9 @@
 #include "graphics/opengl.h"
 
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+
 #include <logging.h>
 #include <SDL_log.h>
 #include <SDL_video.h>
@@ -111,6 +115,10 @@ void initOpenGL()
     LOG(Info, "OpenGL context version: ", major, ".", minor, "(profile:", profile_mask, ")");
     
     gl::contextIsES = profile_mask == SDL_GL_CONTEXT_PROFILE_ES;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    // iOS is always OpenGL ES, regardless of what the profile mask reports.
+    gl::contextIsES = true;
+#endif
     if (gl::contextIsES)
     {
         if (!gladLoadGLES2Loader(&SDL_GL_GetProcAddress)) {
