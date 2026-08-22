@@ -120,24 +120,24 @@ std::vector<ServerScanner::ServerInfo> ServerScanner::getServerList()
     return server_list;
 }
 
-void ServerScanner::masterServerScanThread()
+bool ServerScanner::parseMasterServerUrl(string& hostname, int& port, string& uri)
 {
     if (!master_server_url.startswith("http://"))
     {
         LOG(ERROR) << "Master server URL " << master_server_url << " does not start with \"http://\"";
-        return;
+        return false;
     }
-    string hostname = master_server_url.substr(7);
+    hostname = master_server_url.substr(7);
     int path_start = hostname.find("/");
     if (path_start < 0)
     {
         LOG(ERROR) << "Master server URL " << master_server_url << " does not have a URI after the hostname";
-        return;
+        return false;
     }
 
-    int port = 80;
+    port = 80;
     int port_start = hostname.find(":");
-    string uri = hostname.substr(path_start);
+    uri = hostname.substr(path_start);
     if (port_start >= 0)
     {
         LOG(INFO) << "Port detected.";
@@ -148,6 +148,37 @@ void ServerScanner::masterServerScanThread()
     }else{
         hostname = hostname.substr(0, path_start);
     }
+    return true;
+}
+
+void ServerScanner::handleMasterServerResponse(const string& body)
+{
+    for(string line : body.split("\n"))
+    {
+        std::vector<string> parts = line.split(":", 3);
+        if (parts.size() == 4)
+        {
+            sp::io::network::Address address(parts[0]);
+            int part_port = parts[1].toInt();
+            int version = parts[2].toInt();
+            string name = parts[3];
+
+            if (version == version_number || version == 0 || version_number == 0)
+            {
+                master_server_list_mutex.lock();
+                master_server_update_list.push_back({ServerType::MasterServer, address, uint64_t(part_port), name, {}});
+                master_server_list_mutex.unlock();
+            }
+        }
+    }
+}
+
+void ServerScanner::masterServerScanThread()
+{
+    string hostname, uri;
+    int port;
+    if (!parseMasterServerUrl(hostname, port, uri))
+        return;
 
     LOG(INFO) << "Reading servers from master server " << master_server_url;
 
@@ -159,24 +190,7 @@ void ServerScanner::masterServerScanThread()
         {
             LOG(WARNING) << "Failed to query master server " << master_server_url << " (status " << response.status << ")";
         }
-        for(string line : response.body.split("\n"))
-        {
-            std::vector<string> parts = line.split(":", 3);
-            if (parts.size() == 4)
-            {
-                sp::io::network::Address address(parts[0]);
-                int part_port = parts[1].toInt();
-                int version = parts[2].toInt();
-                string name = parts[3];
-                
-                if (version == version_number || version == 0 || version_number == 0)
-                {
-                    master_server_list_mutex.lock();
-                    master_server_update_list.push_back({ServerType::MasterServer, address, uint64_t(part_port), name, {}});
-                    master_server_list_mutex.unlock();
-                }
-            }
-        }
+        handleMasterServerResponse(response.body);
 
         if (!isDestroyed() && master_server_url != "") {
             std::mutex wait_mutex;

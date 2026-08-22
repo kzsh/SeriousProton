@@ -42,8 +42,10 @@ public:
     std::vector<ServerInfo> getServerList();
 
 private:
+    bool parseMasterServerUrl(string& hostname, int& port, string& uri);
+    void handleMasterServerResponse(const string& body);
     void masterServerScanThread();
-    
+
     void updateServerEntry(const ServerInfo& info);
 
     int server_port;
