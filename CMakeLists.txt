@@ -28,9 +28,18 @@ set(CMAKE_CXX_STANDARD 17)
 include("cmake/DrMingw.cmake")
 
 #--------------------------------Dependencies----------------------------------
-find_package(SDL2 REQUIRED)
-if(NOT DEFINED SDL2_LIBRARIES)
-    set(SDL2_LIBRARIES SDL2::SDL2 SDL2::SDL2main)
+if(EMSCRIPTEN)
+    # SDL2 comes from the emscripten port collection, there is nothing to find.
+    add_library(sdl2_port INTERFACE)
+    target_compile_options(sdl2_port INTERFACE "-sUSE_SDL=2")
+    target_link_options(sdl2_port INTERFACE "-sUSE_SDL=2")
+    set(SDL2_LIBRARIES sdl2_port)
+    set(SDL2_INCLUDE_DIRS "")
+else()
+    find_package(SDL2 REQUIRED)
+    if(NOT DEFINED SDL2_LIBRARIES)
+        set(SDL2_LIBRARIES SDL2::SDL2 SDL2::SDL2main)
+    endif()
 endif()
 
 # GLM - OpenGL Mathematic library
@@ -120,7 +129,16 @@ endif()
 # FreeType 2
 set(WITH_FREETYPE2 "auto" CACHE STRING "Which FreeType2 to use (possible values are 'bundled', 'system' or 'auto')")
 
-if(NOT WITH_FREETYPE2 STREQUAL "bundled")
+if(EMSCRIPTEN)
+    # As with SDL2: use the emscripten port.
+    add_library(freetype_port INTERFACE)
+    target_compile_options(freetype_port INTERFACE "-sUSE_FREETYPE=1")
+    target_link_options(freetype_port INTERFACE "-sUSE_FREETYPE=1")
+    set(FREETYPE_LIBRARIES freetype_port)
+    set(FREETYPE_INCLUDE_DIRS "")
+    set(Freetype_FOUND TRUE)
+    message(STATUS "Freetype 2 version used: EMSCRIPTEN PORT")
+elseif(NOT WITH_FREETYPE2 STREQUAL "bundled")
 
     set(freetype2_find_args QUIET)
 
@@ -132,7 +150,9 @@ if(NOT WITH_FREETYPE2 STREQUAL "bundled")
     find_package(Freetype 2 ${freetype2_find_args})
 endif()
 
-if(Freetype_FOUND)
+if(EMSCRIPTEN)
+    # Handled above.
+elseif(Freetype_FOUND)
     message(STATUS "Freetype 2 version used: SYSTEM")
 else()
     # We can only be coming here from:
