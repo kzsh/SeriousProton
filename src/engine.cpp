@@ -117,11 +117,26 @@ Engine::Engine()
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 #endif
-    if (SDL_Init(SDL_INIT_EVERYTHING) < 0)
+    // Initialize per subsystem instead of SDL_INIT_EVERYTHING: a single missing
+    // subsystem (an SDL built without haptic support, for example) would
+    // otherwise abort the whole SDL_Init and leave video and audio down.
+    static const struct { uint32_t flag; const char* name; } subsystems[] = {
+        {SDL_INIT_TIMER, "timer"},
+        {SDL_INIT_EVENTS, "events"},
+        {SDL_INIT_VIDEO, "video"},
+        {SDL_INIT_AUDIO, "audio"},
+        {SDL_INIT_JOYSTICK, "joystick"},
+        {SDL_INIT_GAMECONTROLLER, "gamecontroller"},
+        {SDL_INIT_HAPTIC, "haptic"},
+    };
+    for(const auto& subsystem : subsystems)
     {
-        const char* sdl_error{SDL_GetError()};
-        LOG(Error, "SDL error in Engine initialization: ", sdl_error);
-        SDL_ClearError();
+        if (SDL_InitSubSystem(subsystem.flag) < 0)
+        {
+            const char* sdl_error{SDL_GetError()};
+            LOG(Warning, "Failed to initialize SDL subsystem ", subsystem.name, ": ", sdl_error);
+            SDL_ClearError();
+        }
     }
     SDL_ShowCursor(false);
     SDL_StopTextInput();
