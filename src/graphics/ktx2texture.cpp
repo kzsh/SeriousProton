@@ -155,15 +155,15 @@ namespace sp {
 
             const std::array possible_formats{
                 // ASTC
-                std::tuple{GLAD_GL_KHR_texture_compression_astc_ldr, format_t::cTFASTC_4x4_RGBA},
+                std::tuple{SP_texture_compression_astc_ldr, format_t::cTFASTC_4x4_RGBA},
                 // ETC2
                 std::tuple{SP_texture_compression_etc2, format_t::cTFETC2_RGBA},
                 // PVRTC2
-                std::tuple{GLAD_GL_IMG_texture_compression_pvrtc2, format_t::cTFPVRTC2_4_RGBA},
+                std::tuple{SP_texture_compression_pvrtc2, format_t::cTFPVRTC2_4_RGBA},
                 // PVRTC1
-                std::tuple{GLAD_GL_IMG_texture_compression_pvrtc, format_t::cTFPVRTC1_4_RGBA},
+                std::tuple{SP_texture_compression_pvrtc, format_t::cTFPVRTC1_4_RGBA},
                 // S3TC DXT5A (BC3)
-                std::tuple{GLAD_GL_EXT_texture_compression_s3tc, format_t::cTFBC3_RGBA}
+                std::tuple{SP_texture_compression_s3tc, format_t::cTFBC3_RGBA}
             };
 
             for (const auto& [available, target_format] : possible_formats)
@@ -181,17 +181,17 @@ namespace sp {
 
             const std::array possible_formats{
                 // ASTC
-                std::tuple{GLAD_GL_KHR_texture_compression_astc_ldr, format_t::cTFASTC_4x4_RGBA},
+                std::tuple{SP_texture_compression_astc_ldr, format_t::cTFASTC_4x4_RGBA},
                 // ETC2
                 std::tuple{SP_texture_compression_etc2, format_t::cTFETC2_RGBA},
                 // PVRTC2
-                std::tuple{GLAD_GL_IMG_texture_compression_pvrtc2, format_t::cTFPVRTC2_4_RGB},
+                std::tuple{SP_texture_compression_pvrtc2, format_t::cTFPVRTC2_4_RGB},
                 // PVRTC1
-                std::tuple{GLAD_GL_IMG_texture_compression_pvrtc, format_t::cTFPVRTC1_4_RGB},
+                std::tuple{SP_texture_compression_pvrtc, format_t::cTFPVRTC1_4_RGB},
                 // S3TC DXT1 (BC1)
-                std::tuple{GLAD_GL_EXT_texture_compression_s3tc, format_t::cTFBC1_RGB},
+                std::tuple{SP_texture_compression_s3tc, format_t::cTFBC1_RGB},
                 // ETC1
-                std::tuple{GLAD_GL_OES_compressed_ETC1_RGB8_texture, format_t::cTFETC1_RGB},
+                std::tuple{SP_texture_compression_etc1, format_t::cTFETC1_RGB},
             };
 
             for (const auto& [available, target_format]: possible_formats)

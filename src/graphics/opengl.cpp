@@ -7,6 +7,8 @@
 
 #include "stringImproved.h"
 
+#include <cstring>
+
 namespace sp {
 	namespace gl {
 		bool contextIsES = false;
@@ -15,6 +17,11 @@ namespace sp {
 
 extern "C" {
     int SP_texture_compression_etc2 = 0;
+    int SP_texture_compression_etc1 = 0;
+    int SP_texture_compression_astc_ldr = 0;
+    int SP_texture_compression_pvrtc = 0;
+    int SP_texture_compression_pvrtc2 = 0;
+    int SP_texture_compression_s3tc = 0;
 
     int SP_ANY_vertex_array_object = 0;
     void (APIENTRYP sp_glBindVertexArrayANY)(GLuint array) = nullptr;
@@ -139,6 +146,28 @@ void initOpenGL()
     std::vector<GLint> formats(count);
     glGetIntegerv(GL_COMPRESSED_TEXTURE_FORMATS, formats.data());
     SP_texture_compression_etc2 = std::find(std::begin(formats), std::end(formats), GL_COMPRESSED_RGBA8_ETC2_EAC) != std::end(formats);
+
+#ifdef __EMSCRIPTEN__
+    // No glad extension flags; ask the context directly. WebGL reports its own
+    // extension names, so match on the distinctive part of each name.
+    {
+        const char* extensions = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
+        auto has_extension = [extensions](const char* name) {
+            return extensions && strstr(extensions, name) != nullptr;
+        };
+        SP_texture_compression_astc_ldr = has_extension("texture_compression_astc");
+        SP_texture_compression_pvrtc2 = has_extension("pvrtc2");
+        SP_texture_compression_pvrtc = has_extension("texture_compression_pvrtc");
+        SP_texture_compression_s3tc = has_extension("texture_compression_s3tc");
+        SP_texture_compression_etc1 = has_extension("ETC1_RGB8_texture") || has_extension("compressed_texture_etc1");
+    }
+#else
+    SP_texture_compression_astc_ldr = GLAD_GL_KHR_texture_compression_astc_ldr;
+    SP_texture_compression_pvrtc2 = GLAD_GL_IMG_texture_compression_pvrtc2;
+    SP_texture_compression_pvrtc = GLAD_GL_IMG_texture_compression_pvrtc;
+    SP_texture_compression_s3tc = GLAD_GL_EXT_texture_compression_s3tc;
+    SP_texture_compression_etc1 = GLAD_GL_OES_compressed_ETC1_RGB8_texture;
+#endif
 
     
     // Setup VAO functions.

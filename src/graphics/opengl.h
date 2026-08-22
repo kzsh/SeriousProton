@@ -28,10 +28,15 @@
 #endif
 
 extern "C" {
+	// Compressed texture format support. On ES/WebGL these have to be checked at runtime.
 	GLAPI int SP_texture_compression_etc2;
+	GLAPI int SP_texture_compression_etc1;
+	GLAPI int SP_texture_compression_astc_ldr;
+	GLAPI int SP_texture_compression_pvrtc;
+	GLAPI int SP_texture_compression_pvrtc2;
+	GLAPI int SP_texture_compression_s3tc;
 
 #ifndef GL_COMPRESSED_RGBA8_ETC2_EAC
-// ETC2 support. Since we're ES2, we have to check for it at runtime.
 #define GL_COMPRESSED_RGBA8_ETC2_EAC 0x9278
 #endif
 
