@@ -213,7 +213,10 @@ public:
         uint32_t len = 0;
         read(len);
         if (len == 0) { s.clear(); return; }
-        if (read_index + len > buffer.size()) return;
+        // Compare against the remaining size instead of adding to read_index:
+        // on a 32bit target read_index + len overflows for a corrupt length,
+        // passes the check, and then allocates gigabytes.
+        if (len > available()) return;
         s.assign(reinterpret_cast<char*>(&buffer[read_index]), len);
         read_index += len;
     }
