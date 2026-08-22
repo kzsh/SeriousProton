@@ -258,7 +258,7 @@ bool Websocket::receive(io::DataBuffer& data_buffer)
     {
 #ifdef __EMSCRIPTEN__
         char buffer[4096];
-        size_t buffer_size = recv(socket_handle, buffer, sizeof(buffer), 0);
+        auto buffer_size = recv(socket_handle, buffer, sizeof(buffer), 0);
         if (buffer_size < 0)
         {
             if (errno != EAGAIN && errno != EWOULDBLOCK)
