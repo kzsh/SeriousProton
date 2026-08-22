@@ -7,7 +7,9 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
-#elif !defined(EMSCRIPTEN)
+#else
+// Emscripten implements the POSIX resolver calls on top of its socket
+// emulation, so it uses the same path as any other unix.
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -30,7 +32,6 @@ Address::Address()
 Address::Address(const string& hostname)
 {
     SocketBase::initSocketLib();
-#ifndef EMSCRIPTEN
     struct addrinfo* result;
     if (::getaddrinfo(hostname.c_str(), nullptr, nullptr, &result))
         return;
@@ -46,7 +47,6 @@ Address::Address(const string& hostname)
         addr_info.emplace_back(data->ai_family, buffer, data->ai_addr, data->ai_addrlen);
     }
     ::freeaddrinfo(result);
-#endif
 }
 
 Address::Address(std::list<AddrInfo>&& addr_info)
@@ -118,7 +118,7 @@ Address Address::getLocalAddress()
         }
         free(addresses);
     }
-#elif (!defined(__ANDROID_API__) || (__ANDROID_API__ >= 24)) && !defined(EMSCRIPTEN)
+#elif !defined(__ANDROID_API__) || (__ANDROID_API__ >= 24)
     char buffer[128];
 
     struct ifaddrs* addrs;
