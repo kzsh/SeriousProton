@@ -12,6 +12,10 @@
 #include <thread>
 #include <SDL.h>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 #ifdef STEAMSDK
 #include "steam/steam_api.h"
 #include "steam/steam_api_flat.h"
@@ -170,118 +174,154 @@ P<PObject> Engine::getObject(string name)
     return objectMap[name];
 }
 
-void Engine::runMainLoop()
+void Engine::prepareMainLoop()
 {
-    if (Window::all_windows.size() == 0)
+    headless_loop = Window::all_windows.size() == 0;
+    if (!headless_loop)
     {
-        sp::SystemStopwatch frame_timer;
-#ifdef DEBUG
-        sp::SystemTimer debug_output_timer;
-        debug_output_timer.repeat(5);
-#endif
-
-        while(running)
-        {
-            // Handle SDL_QUIT event
-            SDL_Event event;
-            while (SDL_PollEvent(&event))
-            {
-                if (event.type == SDL_QUIT)
-                {
-                    running = false;
-                }
-            }
-#ifdef DEBUG
-            if (debug_output_timer.isExpired())
-                LOG(DEBUG) << "Object count: " << DEBUG_PobjCount << " " << updatableList.size();
-#endif
-
-            auto realtime_delta = frame_timer.restart();
-            auto update_delta = realtime_delta;
-            if (update_delta > 0.5f)
-                update_delta = 0.5f;
-            if (update_delta < 0.001f)
-                update_delta = 0.001f;
-            update_delta *= gameSpeed;
-
-            foreach(Updatable, u, updatableList)
-                u->update(update_delta);
-            for(auto system : systems)
-                system->update(update_delta);
-            sp::CollisionSystem::update(update_delta);
-            elapsedTime += update_delta;
-            soundManager->updateTick();
-#ifdef STEAMSDK
-            SteamAPI_RunCallbacks();
-#endif
-            std::this_thread::sleep_for(std::chrono::duration<float>(1.f/60.f - realtime_delta));
-        }
-    }else{
+#ifndef __EMSCRIPTEN__
+        // Browsers only allow audio to start from a user gesture, so on emscripten
+        // the audio system is started from handleEvent() instead.
         sp::audio::Source::startAudioSystem();
-        sp::SystemStopwatch frame_timer;
-#ifdef DEBUG
-        sp::SystemTimer debug_output_timer;
-        debug_output_timer.repeat(5);
 #endif
-        while(running)
+    }
+    frame_timer.restart();
+#ifdef DEBUG
+    debug_output_timer.repeat(5);
+#endif
+}
+
+void Engine::mainLoopStep()
+{
+    if (headless_loop)
+    {
+        // Handle SDL_QUIT event
+        SDL_Event event;
+        while (SDL_PollEvent(&event))
         {
-            // Handle events
-            SDL_Event event;
-            while (SDL_PollEvent(&event))
+            if (event.type == SDL_QUIT)
             {
-                handleEvent(event);
+                running = false;
             }
+        }
+#ifdef DEBUG
+        if (debug_output_timer.isExpired())
+            LOG(DEBUG) << "Object count: " << DEBUG_PobjCount << " " << updatableList.size();
+#endif
+
+        auto realtime_delta = frame_timer.restart();
+        auto update_delta = realtime_delta;
+        if (update_delta > 0.5f)
+            update_delta = 0.5f;
+        if (update_delta < 0.001f)
+            update_delta = 0.001f;
+        update_delta *= gameSpeed;
+
+        foreach(Updatable, u, updatableList)
+            u->update(update_delta);
+        for(auto system : systems)
+            system->update(update_delta);
+        sp::CollisionSystem::update(update_delta);
+        elapsedTime += update_delta;
+        soundManager->updateTick();
+#ifdef STEAMSDK
+        SteamAPI_RunCallbacks();
+#endif
+#ifndef __EMSCRIPTEN__
+        // On emscripten the browser paces us, sleeping would block the whole page.
+        std::this_thread::sleep_for(std::chrono::duration<float>(1.f/60.f - realtime_delta));
+#endif
+    }else{
+        // Handle events
+        SDL_Event event;
+        while (SDL_PollEvent(&event))
+        {
+            handleEvent(event);
+        }
 
 #ifdef DEBUG
-            if (debug_output_timer.isExpired())
-                LOG(DEBUG) << "Object count: " << DEBUG_PobjCount << " " << updatableList.size();
+        if (debug_output_timer.isExpired())
+            LOG(DEBUG) << "Object count: " << DEBUG_PobjCount << " " << updatableList.size();
 #endif
 
-            float delta = frame_timer.restart();
-            if (delta > 0.5f)
-                delta = 0.5f;
-            if (delta < 0.001f)
-                delta = 0.001f;
-            delta *= gameSpeed;
-            EngineTiming engine_timing;
-            
-            sp::SystemStopwatch engine_timing_stopwatch;
-            foreach(Updatable, u, updatableList) {
-                auto name = string(typeid(**u).name());
-                u->update(delta);
-                engine_timing["update:" + name] = engine_timing_stopwatch.restart();
-            }
-            for(auto system : systems) {
-                system->update(delta);
-                engine_timing[typeid(*system).name()] = engine_timing_stopwatch.restart();
-            }
-            elapsedTime += delta;
-            sp::CollisionSystem::update(delta);
-            engine_timing["collision"] = engine_timing_stopwatch.restart();
-            soundManager->updateTick();
-#ifdef STEAMSDK
-            SteamAPI_RunCallbacks();
-#endif
+        float delta = frame_timer.restart();
+        if (delta > 0.5f)
+            delta = 0.5f;
+        if (delta < 0.001f)
+            delta = 0.001f;
+        delta *= gameSpeed;
+        EngineTiming engine_timing;
 
-            // Clear the window
-            for(auto window : Window::all_windows)
-                window->render();
-            engine_timing["rendering"] = engine_timing_stopwatch.restart();
-            for (auto window : Window::all_windows)
-                window->swapBuffers();
-            engine_timing_stopwatch.restart(); // skip vsync interval in timing
-
-            engine_timing["server_update"] = 0.0f;
-            if (game_server)
-                engine_timing["server_update"] = game_server->getUpdateTime();
-            
-            last_engine_timing = engine_timing;
-
-            sp::io::Keybinding::allPostUpdate();
+        sp::SystemStopwatch engine_timing_stopwatch;
+        foreach(Updatable, u, updatableList) {
+            auto name = string(typeid(**u).name());
+            u->update(delta);
+            engine_timing["update:" + name] = engine_timing_stopwatch.restart();
         }
+        for(auto system : systems) {
+            system->update(delta);
+            engine_timing[typeid(*system).name()] = engine_timing_stopwatch.restart();
+        }
+        elapsedTime += delta;
+        sp::CollisionSystem::update(delta);
+        engine_timing["collision"] = engine_timing_stopwatch.restart();
+        soundManager->updateTick();
+#ifdef STEAMSDK
+        SteamAPI_RunCallbacks();
+#endif
+
+        // Clear the window
+        for(auto window : Window::all_windows)
+            window->render();
+        engine_timing["rendering"] = engine_timing_stopwatch.restart();
+        for (auto window : Window::all_windows)
+            window->swapBuffers();
+        engine_timing_stopwatch.restart(); // skip vsync interval in timing
+
+        engine_timing["server_update"] = 0.0f;
+        if (game_server)
+            engine_timing["server_update"] = game_server->getUpdateTime();
+
+        last_engine_timing = engine_timing;
+
+        sp::io::Keybinding::allPostUpdate();
+    }
+}
+
+void Engine::finishMainLoop()
+{
+    if (!headless_loop)
+    {
         soundManager->stopMusic();
         sp::audio::Source::stopAudioSystem();
     }
+}
+
+#ifdef __EMSCRIPTEN__
+void Engine::emscriptenMainLoopStep(void* engine_ptr)
+{
+    auto self = static_cast<Engine*>(engine_ptr);
+    if (!self->running)
+    {
+        self->finishMainLoop();
+        emscripten_cancel_main_loop();
+        return;
+    }
+    self->mainLoopStep();
+}
+#endif
+
+void Engine::runMainLoop()
+{
+    prepareMainLoop();
+#ifdef __EMSCRIPTEN__
+    // Hand pacing to the browser (fps=0 means requestAnimationFrame).
+    emscripten_set_main_loop_arg(&Engine::emscriptenMainLoopStep, this, 0, 1);
+#else
+    while(running)
+        mainLoopStep();
+    finishMainLoop();
+#endif
 }
 
 void Engine::handleEvent(SDL_Event& event)

@@ -3,6 +3,7 @@
 #include <unordered_map>
 #include "stringImproved.h"
 #include "ecs/system.h"
+#include "timer.h"
 #include "P.h"
 
 #ifdef WIN32
@@ -34,6 +35,14 @@ private:
     bool audio_started = false;
 #endif
     std::vector<sp::ecs::System*> systems;
+
+    // Main loop state, shared between the native while() loop and the
+    // emscripten requestAnimationFrame callback.
+    bool headless_loop = false;
+    sp::SystemStopwatch frame_timer;
+#ifdef DEBUG
+    sp::SystemTimer debug_output_timer;
+#endif
 public:
     Engine();
     ~Engine();
@@ -55,4 +64,11 @@ public:
     bool isRunning() { return running; }
 private:
     void handleEvent(SDL_Event& event);
+
+    void prepareMainLoop();
+    void mainLoopStep();
+    void finishMainLoop();
+#ifdef __EMSCRIPTEN__
+    static void emscriptenMainLoopStep(void* engine_ptr);
+#endif
 };
