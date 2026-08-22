@@ -21,8 +21,11 @@ RenderTexture::~RenderTexture()
 
 bool RenderTexture::create()
 {
+#ifndef __EMSCRIPTEN__
+    // Without glad there is no function pointer to test; WebGL always has FBOs.
     if (!glad_glGenFramebuffers)
         return false;
+#endif
     if (!frame_buffer)
     {
         glGenFramebuffers(1, &frame_buffer);
@@ -40,7 +43,14 @@ bool RenderTexture::create()
 
     glBindRenderbuffer(GL_RENDERBUFFER, depth_buffer);
     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, size.x, size.y);
-    if (gl::contextIsES)
+#ifdef __EMSCRIPTEN__
+    // WebGL rejects binding one packed depth/stencil renderbuffer to the depth and
+    // stencil attachment points separately; it wants the combined attachment.
+    constexpr bool separate_depth_stencil_attachments = false;
+#else
+    const bool separate_depth_stencil_attachments = gl::contextIsES;
+#endif
+    if (separate_depth_stencil_attachments)
     {
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth_buffer);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, depth_buffer);
