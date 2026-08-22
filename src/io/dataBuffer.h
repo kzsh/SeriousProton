@@ -4,10 +4,17 @@
 #include <stringImproved.h>
 #include <vectorUtils.h>
 #include <string.h>
+#include <type_traits>
 
 
 namespace sp {
 namespace io {
+
+// On some targets (macOS, wasm32) size_t is a type of its own rather than an
+// alias of one of the fixed width integers, and needs its own overloads. Where
+// it is an alias, those overloads would be duplicate definitions instead.
+template<typename T, typename R=void> using EnableIfDistinctSizeT = std::enable_if_t<
+    std::is_same_v<T, size_t> && !std::is_same_v<size_t, uint32_t> && !std::is_same_v<size_t, uint64_t>, R>;
 
 class DataBuffer
 {
@@ -108,12 +115,10 @@ public:
         writeVLQu64(i);
     }
 
-#ifdef __APPLE__
-    void write(size_t i)
+    template<typename T> EnableIfDistinctSizeT<T> write(T i)
     {
         writeVLQu64(i);
     }
-#endif
 
     void write(const float f)
     {
@@ -187,12 +192,10 @@ public:
         i = readVLQu64();
     }
 
-#ifdef __APPLE__
-    void read(size_t& i)
+    template<typename T> EnableIfDistinctSizeT<T> read(T& i)
     {
-        i = readVLQu64();
+        i = static_cast<T>(readVLQu64());
     }
-#endif
 
     void read(float& f)
     {
@@ -253,10 +256,8 @@ public:
     DataBuffer& operator >>(double& data) { read(data); return *this; }
     DataBuffer& operator >>(string& data) { read(data); return *this; }
 
-#ifdef __APPLE__
-    DataBuffer& operator <<(size_t data) { write(uint64_t(data)); return *this; }
-    DataBuffer& operator >>(size_t& data) { read(data); return *this; }
-#endif
+    template<typename T> EnableIfDistinctSizeT<T, DataBuffer&> operator <<(T data) { write(uint64_t(data)); return *this; }
+    template<typename T> EnableIfDistinctSizeT<T, DataBuffer&> operator >>(T& data) { read(data); return *this; }
 
     template<typename T, class=typename std::enable_if_t< std::is_enum_v<T>>> DataBuffer& operator <<(T data) { write(int(data)); return *this; }
     template<typename T, class=typename std::enable_if_t< std::is_enum_v<T>>> DataBuffer& operator >>(T& data) { int n = 0; read(n); data = T(n); return *this; }
