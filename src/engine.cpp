@@ -326,7 +326,7 @@ void Engine::handleEvent(SDL_Event& event)
 #ifdef __EMSCRIPTEN__
         if (!audio_started)
         {
-            sp::audio::AudioSource::startAudioSystem();
+            sp::audio::Source::startAudioSystem();
             audio_started = true;
         }
 #endif
@@ -340,7 +340,7 @@ void Engine::handleEvent(SDL_Event& event)
 #ifdef __EMSCRIPTEN__
         if (!audio_started)
         {
-            sp::audio::AudioSource::startAudioSystem();
+            sp::audio::Source::startAudioSystem();
             audio_started = true;
         }
 #endif
