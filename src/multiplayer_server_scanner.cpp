@@ -10,12 +10,22 @@ ServerScanner::ServerScanner(int version_number, int server_port)
 ServerScanner::~ServerScanner()
 {
     destroy();
+#ifndef __EMSCRIPTEN__
     if (master_server_scan_thread.joinable())
         master_server_scan_thread.join();
+#endif
 }
 
 void ServerScanner::scanMasterServer(string url)
 {
+#ifdef __EMSCRIPTEN__
+    if (master_server_url == url)
+        return;
+    LOG(INFO, "Starting master server scanning");
+
+    master_server_url = url;
+    master_server_timer.start(0.0f);
+#else
     abort_wait.notify_all();
     if (master_server_scan_thread.joinable())
         return;
@@ -23,10 +33,15 @@ void ServerScanner::scanMasterServer(string url)
 
     master_server_url = url;
     master_server_scan_thread = std::move(std::thread(&ServerScanner::masterServerScanThread, this));
+#endif
 }
 
 void ServerScanner::scanLocalNetwork()
 {
+#ifdef __EMSCRIPTEN__
+    // A browser cannot send UDP multicast, so there is no local discovery.
+    LOG(INFO, "Local server scanning is not available in the browser build");
+#else
     if (socket)
         return;
 
@@ -41,10 +56,18 @@ void ServerScanner::scanLocalNetwork()
 
     socket->setBlocking(false);
     broadcast_timer.repeat(BroadcastTimeout);
+#endif
 }
 
 void ServerScanner::update(float /*gameDelta*/)
 {
+#ifdef __EMSCRIPTEN__
+    if (master_server_url != "" && master_server_timer.isExpired())
+    {
+        masterServerQuery();
+        master_server_timer.start(MasterServerScanInterval);
+    }
+#endif
     master_server_list_mutex.lock();
     for(const auto& info : master_server_update_list) {
         updateServerEntry(info);
@@ -173,6 +196,24 @@ void ServerScanner::handleMasterServerResponse(const string& body)
     }
 }
 
+#ifdef __EMSCRIPTEN__
+void ServerScanner::masterServerQuery()
+{
+    string hostname, uri;
+    int port;
+    if (!parseMasterServerUrl(hostname, port, uri))
+    {
+        master_server_url = "";
+        return;
+    }
+
+    sp::io::http::Request http(hostname, port);
+    auto response = http.get(uri);
+    if (response.status != 200)
+        LOG(WARNING) << "Failed to query master server " << master_server_url << " (status " << response.status << ")";
+    handleMasterServerResponse(response.body);
+}
+#else
 void ServerScanner::masterServerScanThread()
 {
     string hostname, uri;
@@ -199,8 +240,11 @@ void ServerScanner::masterServerScanThread()
         }
     }
 }
+#endif
 
 void ServerScanner::destroy() {
     PObject::destroy();
+#ifndef __EMSCRIPTEN__
     abort_wait.notify_all();
+#endif
 }

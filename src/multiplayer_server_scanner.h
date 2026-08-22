@@ -44,7 +44,11 @@ public:
 private:
     bool parseMasterServerUrl(string& hostname, int& port, string& uri);
     void handleMasterServerResponse(const string& body);
+#ifdef __EMSCRIPTEN__
+    void masterServerQuery();
+#else
     void masterServerScanThread();
+#endif
 
     void updateServerEntry(const ServerInfo& info);
 
@@ -60,8 +64,15 @@ private:
     string master_server_url;
     std::mutex master_server_list_mutex;
     std::vector<ServerInfo> master_server_update_list;
+#ifdef __EMSCRIPTEN__
+    // The browser build has no threads, so the master server is polled from
+    // update() instead of from a scan thread.
+    sp::SystemTimer master_server_timer;
+    constexpr static float MasterServerScanInterval = 10.0f;
+#else
     std::thread master_server_scan_thread;
     std::condition_variable abort_wait;
+#endif
 
     std::function<void(const ServerInfo&)> newServerCallback;
     std::function<void(const ServerInfo&)> removedServerCallback;
