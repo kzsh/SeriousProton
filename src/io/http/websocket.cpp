@@ -44,7 +44,9 @@ namespace websocket {
 
 Websocket::Websocket()
 {
+#ifndef __EMSCRIPTEN__
     socket = std::make_unique<network::TcpSocket>();
+#endif
 }
 
 Websocket::Websocket(Websocket&& other)
