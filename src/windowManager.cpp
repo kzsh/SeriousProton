@@ -62,7 +62,10 @@ Window::Window(glm::vec2 virtual_size, Mode mode, RenderChain* render_chain, int
     case 4:
     case 8:
         // Expected inputs for FSAA.
+#ifndef __EMSCRIPTEN__
+        // WebGL has no GL_MULTISAMPLE toggle; it is a context creation attribute.
         glEnable(GL_MULTISAMPLE);
+#endif
         break;
     default:
         LOG(Warning, "FSAA must be off (0), 2x, 4x, or 8x, but ", fsaa , "x was passed and ignored.");
