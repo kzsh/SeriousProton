@@ -52,6 +52,19 @@ namespace sp {
 	namespace gl {
 		bool enableDebugOutput(bool synchronous);
 		extern bool contextIsES;
+
+		// glClearDepth is desktop-only, ES/WebGL only has the float variant.
+		inline void clearDepth(float depth)
+		{
+#ifdef __EMSCRIPTEN__
+			glClearDepthf(depth);
+#else
+			if (contextIsES)
+				glClearDepthf(depth);
+			else
+				glClearDepth(static_cast<double>(depth));
+#endif
+		}
 	}
 }//namespace sp
 
