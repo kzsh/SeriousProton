@@ -103,6 +103,10 @@ namespace websocket {
 
 Server::Server(int port_nr)
 {
+#ifdef __EMSCRIPTEN__
+    // A browser can neither listen on a port nor spawn the handler thread.
+    LOG(Error, "No http server available in the browser build, not listening on port:", port_nr);
+#else
     if (!listen_socket.listen(port_nr))
     {
         LOG(Error, "Failed to listen on port:", port_nr, "for http server");
@@ -110,6 +114,7 @@ Server::Server(int port_nr)
     }
 
     handler_thread = std::thread([this]() { handlerThread(); });
+#endif
 }
 
 Server::~Server()

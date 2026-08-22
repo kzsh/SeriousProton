@@ -672,16 +672,24 @@ void GameServer::sendAll(sp::io::DataBuffer& packet)
 
 void GameServer::registerOnMasterServer(string master_url)
 {
+#ifdef __EMSCRIPTEN__
+    // No threads in the browser build, and nothing to register: it cannot
+    // accept incoming connections in the first place.
+    LOG(Warning, "Ignoring master server registration on ", master_url, ": not supported in the browser build");
+#else
     stopMasterServerRegistry();
     this->master_server_url = master_url;
     master_server_update_thread = std::move(std::thread(&GameServer::runMasterServerUpdateThread, this));
+#endif
 }
 
 void GameServer::stopMasterServerRegistry()
 {
     this->master_server_url = "";
+#ifndef __EMSCRIPTEN__
     if (master_server_update_thread.joinable())
         master_server_update_thread.join();
+#endif
 }
 
 void GameServer::runMasterServerUpdateThread()
