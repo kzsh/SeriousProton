@@ -78,21 +78,30 @@ else()
 endif()
 
 add_subdirectory(libs/box2d)
-add_subdirectory(libs/glad)
 
-# See cmake/GenerateGlDebug.cmake for details.
-get_target_property(glad_source_dir glad SOURCE_DIR)
-set(glDebug_inl "${CMAKE_CURRENT_BINARY_DIR}/include/graphics/glDebug.inl")
-add_custom_command(
-    OUTPUT "${glDebug_inl}"
-    COMMAND ${CMAKE_COMMAND} -Dglad_h="${glad_source_dir}/glad/glad.h" -DglDebug_inl="${glDebug_inl}" -P cmake/GenerateGlDebug.cmake
-    MAIN_DEPENDENCY "${glad_source_dir}/glad/glad.h"
-    DEPENDS cmake/glDebug.inl.in cmake/GenerateGlDebug.cmake
-    COMMENT "Generating glDebug.inl"
-    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-)
+# Emscripten links the GLES2 entry points in statically, so there is no loader to
+# build and no glad header to derive the call tracer from.
+if(EMSCRIPTEN)
+    set(GL_LOADER_LIBRARIES)
+    set(glDebug_inl)
+else()
+    add_subdirectory(libs/glad)
+    set(GL_LOADER_LIBRARIES glad)
 
-set_source_files_properties("${glDebug_inl}" PROPERTIES GENERATED TRUE)
+    # See cmake/GenerateGlDebug.cmake for details.
+    get_target_property(glad_source_dir glad SOURCE_DIR)
+    set(glDebug_inl "${CMAKE_CURRENT_BINARY_DIR}/include/graphics/glDebug.inl")
+    add_custom_command(
+        OUTPUT "${glDebug_inl}"
+        COMMAND ${CMAKE_COMMAND} -Dglad_h="${glad_source_dir}/glad/glad.h" -DglDebug_inl="${glDebug_inl}" -P cmake/GenerateGlDebug.cmake
+        MAIN_DEPENDENCY "${glad_source_dir}/glad/glad.h"
+        DEPENDS cmake/glDebug.inl.in cmake/GenerateGlDebug.cmake
+        COMMENT "Generating glDebug.inl"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    )
+
+    set_source_files_properties("${glDebug_inl}" PROPERTIES GENERATED TRUE)
+endif()
 
 add_subdirectory(libs/lua)
 
@@ -367,7 +376,7 @@ target_compile_options(seriousproton_deps
 include("cmake/SteamSDK.cmake")
 target_link_libraries(seriousproton_deps
     INTERFACE 
-        box2d glad lua ${SDL2_LIBRARIES} glm::glm Threads::Threads ${FREETYPE_LIBRARIES} basisu-transcoder $<BUILD_INTERFACE:steamsdk>
+        box2d ${GL_LOADER_LIBRARIES} lua ${SDL2_LIBRARIES} glm::glm Threads::Threads ${FREETYPE_LIBRARIES} basisu-transcoder $<BUILD_INTERFACE:steamsdk>
         $<$<BOOL:${WIN32}>:wsock32 ws2_32 crypt32 iphlpapi>
         # LTO flag must be on the linker's list as well.
         "$<$<AND:$<BOOL:${CMAKE_COMPILER_IS_GNUCC}>,$<OR:$<CONFIG:RelWithDebInfo>,$<CONFIG:Release>>>:-flto=auto>"

@@ -23,6 +23,7 @@ extern "C" {
     GLboolean(APIENTRYP sp_glIsVertexArrayANY)(GLuint array) = nullptr;
 }
 
+#ifndef __EMSCRIPTEN__
 namespace {
 
     const char* debugTypeLabel(GLenum type)
@@ -92,6 +93,7 @@ namespace {
         Logging entry(severityCast(severity), __FILE__, __LINE__, "", "[GL] ", sourceLabel(source), debugTypeLabel(type), string(id) + " ", message);
     }
 }
+#endif//!__EMSCRIPTEN__
 
 
 namespace sp {
@@ -110,6 +112,10 @@ void initOpenGL()
     SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile_mask);
     LOG(Info, "OpenGL context version: ", major, ".", minor, "(profile:", profile_mask, ")");
     
+#ifdef __EMSCRIPTEN__
+    // WebGL is always an ES context, and every entry point is linked in statically.
+    gl::contextIsES = true;
+#else
     gl::contextIsES = profile_mask == SDL_GL_CONTEXT_PROFILE_ES;
     if (gl::contextIsES)
     {
@@ -125,6 +131,7 @@ void initOpenGL()
             exit(1);
         }
     }
+#endif
 
     // Find out supported compressed textures.
     GLint count{};
@@ -132,8 +139,18 @@ void initOpenGL()
     std::vector<GLint> formats(count);
     glGetIntegerv(GL_COMPRESSED_TEXTURE_FORMATS, formats.data());
     SP_texture_compression_etc2 = std::find(std::begin(formats), std::end(formats), GL_COMPRESSED_RGBA8_ETC2_EAC) != std::end(formats);
+
     
     // Setup VAO functions.
+#ifdef __EMSCRIPTEN__
+    // WebGL1 exposes VAOs through OES_vertex_array_object, which emscripten
+    // always provides (emulating it on top of WebGL2 when needed).
+    sp_glBindVertexArrayANY = glBindVertexArrayOES;
+    sp_glDeleteVertexArraysANY = glDeleteVertexArraysOES;
+    sp_glGenVertexArraysANY = glGenVertexArraysOES;
+    sp_glIsVertexArrayANY = glIsVertexArrayOES;
+    SP_ANY_vertex_array_object = 1;
+#else
     if (GLAD_GL_ARB_vertex_array_object)
     {
         sp_glBindVertexArrayANY = glad_glBindVertexArray;
@@ -160,7 +177,7 @@ void initOpenGL()
     {
         SP_ANY_vertex_array_object = 1;
     }
-        
+#endif
 
     SDL_assert_always(glGetError() == GL_NO_ERROR);
 }
@@ -168,6 +185,11 @@ void initOpenGL()
 namespace gl {
     bool enableDebugOutput(bool synchronous)
     {
+#ifdef __EMSCRIPTEN__
+        // WebGL has no KHR_debug equivalent.
+        (void)synchronous;
+        return false;
+#else
         if (GLAD_GL_KHR_debug)
         {
             glDebugMessageCallback(debugCallback, nullptr);
@@ -180,6 +202,7 @@ namespace gl {
         }
 
         return false;
+#endif
     }
 }
 

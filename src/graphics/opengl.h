@@ -1,7 +1,31 @@
 #ifndef SP_GRAPHICS_OPENGL_H
 #define SP_GRAPHICS_OPENGL_H
 
+#ifdef __EMSCRIPTEN__
+// Emscripten provides the GLES2 entry points directly (mapped onto WebGL), there is
+// nothing to load at runtime, so glad is not used there.
+#define GL_GLEXT_PROTOTYPES
+#include <GLES2/gl2.h>
+#include <GLES2/gl2ext.h>
+#ifndef APIENTRY
+#define APIENTRY GL_APIENTRY
+#endif
+#ifndef APIENTRYP
+#define APIENTRYP GL_APIENTRY *
+#endif
+#ifndef GLAPI
+#define GLAPI extern
+#endif
+// Packed depth/stencil is an extension in GLES2/WebGL1, with the same values.
+#ifndef GL_DEPTH24_STENCIL8
+#define GL_DEPTH24_STENCIL8 GL_DEPTH24_STENCIL8_OES
+#endif
+#ifndef GL_DEPTH_STENCIL_ATTACHMENT
+#define GL_DEPTH_STENCIL_ATTACHMENT 0x821A
+#endif
+#else
 #include <glad/glad.h>
+#endif
 
 extern "C" {
 	GLAPI int SP_texture_compression_etc2;
@@ -32,7 +56,9 @@ namespace sp {
 }//namespace sp
 
 
-#ifdef DEBUG
+// Tracing is driven by glDebug.inl, which is generated from glad's header,
+// so it is unavailable on the glad-less emscripten build.
+#if defined(DEBUG) && !defined(__EMSCRIPTEN__)
 #define SP_ENABLE_OPENGL_TRACING
 #endif
 
