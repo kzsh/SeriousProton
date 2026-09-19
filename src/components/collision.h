@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <glm/vec2.hpp>
 
 
@@ -61,6 +62,35 @@ public:
     glm::vec2 getSize() const { return size; }
     // Bounding radius: for circles returns the radius, for rectangles returns the longer half-extent.
     float getRadius() const { return shape == Shape::Rectangle ? std::max(size.x, size.y) : size.x; }
+
+    // Distance from center to edge along a world-space direction, given the object's rotation.
+    // For circles, direction and rotation are ignored. For rectangles, this finds where
+    // a ray from center hits the rotated rectangle's edge.
+    //
+    //       size.y
+    //     +--------+
+    //     |        |  A ray from center toward the incoming hit direction
+    //     |   o----+---> hits the near edge, not the far corner.
+    //     |        |  size.x
+    //     +--------+
+    //
+    float getEdgeDistance(glm::vec2 world_direction, float object_rotation_deg) const {
+        if (shape == Shape::Circle) return size.x;
+        // Rotate world direction into the rectangle's local frame.
+        float rad = object_rotation_deg * (float(M_PI) / 180.0f);
+        float cos_r = std::cos(rad);
+        float sin_r = std::sin(rad);
+        // local = inverse-rotate(world_direction)
+        float lx = std::abs(world_direction.x * cos_r + world_direction.y * sin_r);
+        float ly = std::abs(-world_direction.x * sin_r + world_direction.y * cos_r);
+        // Avoid division by zero on axis-aligned hits.
+        if (lx < 1e-6f) return size.y;
+        if (ly < 1e-6f) return size.x;
+        // Ray from origin in direction (lx, ly) hits the AABB with half-extents (size.x, size.y)
+        // at t = min(size.x/lx, size.y/ly). Scale by direction length to get world distance.
+        float len = std::sqrt(lx * lx + ly * ly);
+        return std::min(size.x / lx, size.y / ly) * len;
+    }
 
     glm::vec2 getVelocity() const { return linear_velocity; }
     float getAngularVelocity() const { return angular_velocity; }
