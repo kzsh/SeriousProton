@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <glm/vec2.hpp>
 
 
@@ -58,6 +59,8 @@ public:
     void setRectangle(Type type, glm::vec2 new_size) { if (type == this->type && shape == Shape::Rectangle && size == new_size) return; this->type = type; shape = Shape::Rectangle; size = new_size; physics_dirty = true; multiplayer_dirty = true; }
     Shape getShape() const { return shape; }
     glm::vec2 getSize() const { return size; }
+    // Bounding radius: for circles returns the radius, for rectangles returns the longer half-extent.
+    float getRadius() const { return shape == Shape::Rectangle ? std::max(size.x, size.y) : size.x; }
 
     glm::vec2 getVelocity() const { return linear_velocity; }
     float getAngularVelocity() const { return angular_velocity; }
